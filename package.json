@@ -1,0 +1,23 @@
+{
+  "name": "figma-mcp-bridge",
+  "version": "1.0.0",
+  "description": "HTTP bridge connecting Claude Code to the Figma Plugin API for real-time canvas manipulation",
+  "main": "standalone_bridge.js",
+  "type": "module",
+  "scripts": {
+    "start": "node standalone_bridge.js",
+    "dev": "node standalone_bridge.js"
+  },
+  "keywords": [
+    "figma",
+    "mcp",
+    "claude-code",
+    "plugin",
+    "bridge",
+    "design-system"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  }
+}

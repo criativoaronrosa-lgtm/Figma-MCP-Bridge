@@ -1,0 +1,18 @@
+{
+  "id": "use-figma-bridge",
+  "name": "use_figma Bridge",
+  "main": "code.js",
+  "ui": "index.html",
+  "api": "1.0.0",
+  "editorType": ["figma", "figjam"],
+  "networkAccess": {
+    "reasoning": "Connects to local MCP bridge server to execute Figma Plugin API commands from Claude Code",
+    "allowedDomains": [
+      "http://localhost:4567"
+    ],
+    "devAllowedDomains": [
+      "http://localhost:4567"
+    ]
+  },
+  "permissions": []
+}

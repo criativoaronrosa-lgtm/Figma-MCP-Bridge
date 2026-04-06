@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>use_figma Bridge Plugin</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1e1e1e; color: #e0e0e0; padding: 16px; font-size: 13px;
+    }
+    #status {
+      display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 8px;
+      background: #2a2a2a; margin-bottom: 12px;
+    }
+    #status .dot {
+      width: 10px; height: 10px; border-radius: 50%; background: #f3727f; flex-shrink: 0;
+    }
+    #status .dot.connected { background: #1ed760; }
+    #log {
+      font-family: 'SF Mono', 'Menlo', monospace; font-size: 11px; max-height: 400px; overflow-y: auto;
+      background: #121212; padding: 10px; border-radius: 6px; line-height: 1.5;
+    }
+    #log div { margin-bottom: 2px; word-break: break-all; }
+    .connect { color: #1ed760; }
+    .exec { color: #539df5; }
+    .error { color: #f3727f; }
+    .result { color: #7c7c7c; }
+    #info { margin-top: 8px; font-size: 11px; color: #7c7c7c; }
+  </style>
+</head>
+<body>
+  <div id="status">
+    <span class="dot" id="dot"></span>
+    <span id="statusText">Registering with MCP bridge...</span>
+  </div>
+  <div id="log"></div>
+  <div id="info">Keep this plugin panel open while working.</div>
+
+  <script>
+    const SERVER = 'http://localhost:4567';
+    let polling = false;
+
+    function log(msg, cls) {
+      try {
+        const div = document.createElement('div');
+        if (cls) div.className = cls;
+        div.textContent = msg;
+        document.getElementById('log').appendChild(div);
+        if (document.getElementById('log').children.length > 200)
+          document.getElementById('log').firstChild.remove();
+      } catch (e) { /* ignore */ }
+    }
+
+    function sendResult(id, success, result, error) {
+      const msg = { type: 'result', id, success, result, error };
+      log(`[${id.substring(0,8)}...] Posting to /result`, 'result');
+      fetch(SERVER + '/result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(msg)
+      }).then(() => {
+        log(`[${id.substring(0,8)}...] HTTP OK`, 'result');
+      }).catch(e => {
+        log(`[${id.substring(0,8)}...] POST failed: ${e.message}`, 'error');
+      });
+    }
+
+    async function register() {
+      try {
+        const res = await fetch(SERVER + '/register', { method: 'POST' });
+        if (res.ok) {
+          document.getElementById('dot').className = 'connected';
+          document.getElementById('statusText').textContent = 'Connected — awaiting commands';
+          log('Registered with MCP bridge', 'connect');
+          startPolling();
+        } else {
+          throw new Error('HTTP ' + res.status);
+        }
+      } catch (e) {
+        document.getElementById('statusText').textContent = 'Disconnected — retrying in 2s';
+        log('Register failed: ' + e.message, 'error');
+        setTimeout(register, 2000);
+      }
+    }
+
+    // Listen for messages from figma.ui.postMessage (code.js)
+    window.onmessage = function(event) {
+      const raw = event.data;
+      log(`[DEBUG] onmessage: ${JSON.stringify(raw).substring(0, 120)}`, 'result');
+
+      // code.js wraps results in pluginMessage
+      const msg = raw.pluginMessage || raw;
+
+      if (msg && msg.type === 'result' && msg.id) {
+        log(`[${msg.id.substring(0,8)}...] Got result from code.js`, 'result');
+        sendResult(msg.id, msg.success, msg.result, msg.error);
+      } else {
+        log(`[DEBUG] Ignored message (no result type)`, 'result');
+      }
+    };
+
+    let commandCount = 0;
+
+    async function startPolling() {
+      if (polling) return;
+      polling = true;
+
+      while (true) {
+        try {
+          const res = await fetch(SERVER + '/command');
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const msg = await res.json();
+
+          if (msg.type === 'request' && msg.command) {
+            commandCount++;
+            log(`[${msg.id.substring(0, 8)}...] Executing script #${commandCount}`, 'exec');
+
+            // Send to code.js for execution (code.js has figma.* access)
+            window.parent.postMessage({
+              pluginMessage: { type: 'execute', id: msg.id, code: msg.command },
+              pluginId: '*'
+            }, '*');
+          }
+        } catch (e) {
+          log('Poll error: ' + e.message, 'error');
+          await new Promise(r => setTimeout(r, 2000));
+        }
+      }
+    }
+
+    register();
+  </script>
+</body>
+</html>

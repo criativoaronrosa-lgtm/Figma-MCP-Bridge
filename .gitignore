@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Package lock (optional, keep for reproducibility)
+# package-lock.json
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+
+# Build output
+dist/
+.claude/
