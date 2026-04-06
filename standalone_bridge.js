@@ -1,7 +1,9 @@
 import http from 'http';
 import { randomUUID } from 'crypto';
 
-const PORT = 4567;
+const PORT = parseInt(process.env.BRIDGE_PORT || '4567', 10);
+const MAX_BODY_SIZE = 512 * 1024; // 512 KB
+const MAX_CODE_LENGTH = 100_000;  // 100k chars
 const pendingCommands = [];
 const resultResolvers = new Map();
 
@@ -17,7 +19,17 @@ const httpServer = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
   let body = '';
-  req.on('data', c => body += c);
+  let bodySize = 0;
+  req.on('data', chunk => {
+    bodySize += chunk.length;
+    if (bodySize > MAX_BODY_SIZE) {
+      res.writeHead(413);
+      res.end('Payload too large');
+      req.destroy();
+      return;
+    }
+    body += chunk;
+  });
   req.on('end', () => handleRoute(req, res, body));
 });
 
@@ -56,7 +68,19 @@ function handleRoute(req, res, body) {
 function handleRun(res, body) {
   try {
     const parsed = JSON.parse(body);
-    const code = parsed.command || body;
+    const code = parsed.command;
+
+    if (typeof code !== 'string') {
+      res.writeHead(400);
+      res.end('Invalid request: "command" must be a string');
+      return;
+    }
+    if (code.length > MAX_CODE_LENGTH) {
+      res.writeHead(400);
+      res.end(`Invalid request: "command" exceeds ${MAX_CODE_LENGTH} characters`);
+      return;
+    }
+
     const id = randomUUID();
 
     // Register resolver FIRST
@@ -148,7 +172,26 @@ function handleResult(res, body) {
   }
 }
 
-httpServer.listen(PORT, () => {
-  console.error(`[server] Listening on http://localhost:${PORT}`);
+httpServer.listen(PORT, '127.0.0.1', () => {
+  console.error(`[server] Listening on http://127.0.0.1:${PORT}`);
   console.error('[server] Waiting for Figma plugin...');
 });
+
+function shutdown() {
+  console.error('[server] Shutting down...');
+  // Reject all pending resolvers
+  for (const [id, entry] of resultResolvers) {
+    clearTimeout(entry.timer);
+    entry.reject(new Error('Server shutting down'));
+    resultResolvers.delete(id);
+  }
+  if (pollRes) {
+    pollRes.end(JSON.stringify({}));
+    pollRes = null;
+    clearTimeout(pollTimer);
+  }
+  httpServer.close(() => process.exit(0));
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

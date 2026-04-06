@@ -200,6 +200,18 @@ Command was sent but no result returned. Check that:
 
 Code executed in the iframe context instead of `code.js`. Ensure the message pipeline (`index.html` → `code.js` → result) is working.
 
+## Security
+
+> **This tool is intended for local development only.**
+
+- The bridge server binds exclusively to `127.0.0.1` (localhost) and is **not accessible from the network**.
+- Commands sent to `/run` are executed as JavaScript inside the Figma plugin context via `eval()`. This is intentional — it is how the Figma Plugin API is accessed — but it means **you should never expose port 4567 to untrusted networks or users**.
+- There is no authentication. If you need to expose the bridge on a shared machine, add a reverse proxy with authentication in front of it.
+- The default port can be changed via the `BRIDGE_PORT` environment variable:
+  ```bash
+  BRIDGE_PORT=5000 node standalone_bridge.js
+  ```
+
 ## License
 
 MIT

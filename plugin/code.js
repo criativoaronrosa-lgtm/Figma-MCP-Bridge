@@ -26,8 +26,7 @@ figma.ui.onmessage = async function(msg) {
         type: 'result',
         id: msg.id,
         success: false,
-        error: error.message || String(error),
-        stack: error.stack
+        error: error.message || String(error)
       });
     }
   }

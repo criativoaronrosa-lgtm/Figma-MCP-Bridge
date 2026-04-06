@@ -87,7 +87,6 @@
     // Listen for messages from figma.ui.postMessage (code.js)
     window.onmessage = function(event) {
       const raw = event.data;
-      log(`[DEBUG] onmessage: ${JSON.stringify(raw).substring(0, 120)}`, 'result');
 
       // code.js wraps results in pluginMessage
       const msg = raw.pluginMessage || raw;
@@ -95,8 +94,6 @@
       if (msg && msg.type === 'result' && msg.id) {
         log(`[${msg.id.substring(0,8)}...] Got result from code.js`, 'result');
         sendResult(msg.id, msg.success, msg.result, msg.error);
-      } else {
-        log(`[DEBUG] Ignored message (no result type)`, 'result');
       }
     };
 

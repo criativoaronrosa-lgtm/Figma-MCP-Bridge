@@ -1,8 +1,7 @@
 # Dependencies
 node_modules/
 
-# Package lock (optional, keep for reproducibility)
-# package-lock.json
+# Package lock is committed for reproducibility
 
 # OS
 .DS_Store
